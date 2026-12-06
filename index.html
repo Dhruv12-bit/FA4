@@ -1,16 +1,177 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Linear Algebra & Equation Solver</title>
     <link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css" />
     <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
+    <style>
+        body { font-family: sans-serif; max-width: 650px; margin: 20px auto; padding: 0 15px; }
+        textarea { width: 100%; font-family: monospace; font-size: 16px; padding: 8px; box-sizing: border-box; }
+        .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 15px 0; }
+        button { padding: 10px 14px; font-size: 14px; cursor: pointer; background: #0066cc; color: white; border: none; border-radius: 5px; }
+        button:hover { background: #004c99; }
+        pre { background: #f4f4f4; padding: 12px; border-radius: 5px; overflow-x: auto; font-size: 14px; }
+        #plot-output img { max-width: 100%; height: auto; margin-top: 10px; }
+        #status { color: #555; font-style: italic; margin-bottom: 10px; }
+    </style>
 </head>
 <body>
-    <div id="output">Running...</div>
-    <script type="py">
-        from pyscript import document
-        # --- Your Python code goes here ---
-        result = sum([10, 20, 30])
-        document.querySelector("#output").innerText = f"Result: {result}"
+    <h2>Linear Algebra & Equation Solver</h2>
+    <div id="status">Loading Python libraries (SymPy, NumPy, Matplotlib)... Please wait ~10 seconds.</div>
+
+    <label><b>Coefficient Matrix A</b> (space-separated, one row per line):</label>
+    <textarea id="matrix-a" rows="3">2 1
+1 -1</textarea>
+
+    <label style="display:block; margin-top:10px;"><b>Constant Matrix B</b> (one number per line):</label>
+    <textarea id="matrix-b" rows="3">5
+1</textarea>
+
+    <div class="buttons">
+        <button py-click="show_rank">1. Rank of A</button>
+        <button py-click="show_echelon">2. REF & RREF</button>
+        <button py-click="show_augmented">3. Augmented [A | B]</button>
+        <button py-click="solve_system">4. Solve Equations</button>
+        <button py-click="plot_graph">5. Plot Graph (2D/3D)</button>
+    </div>
+
+    <pre id="text-output">Click any button above to see results.</pre>
+    <div id="plot-output"></div>
+
+    <script type="py" config='{"packages": ["sympy", "numpy", "matplotlib"]}'>
+        import sympy as sp
+        import numpy as np
+        import matplotlib.pyplot as plt
+        from pyscript import document, display
+
+        document.querySelector("#status").innerText = "Ready! Enter your matrices and tap a button."
+
+        def parse_matrices():
+            raw_a = document.querySelector("#matrix-a").value.strip().splitlines()
+            raw_b = document.querySelector("#matrix-b").value.strip().splitlines()
+
+            data_a = [[sp.Rational(x) for x in row.strip().split()] for row in raw_a if row.strip()]
+            data_b = [[sp.Rational(row.strip())] for row in raw_b if row.strip()]
+
+            if not data_a or not data_b:
+                raise ValueError("Please enter values for both Matrix A and Matrix B.")
+            cols = len(data_a[0])
+            if any(len(r) != cols for r in data_a):
+                raise ValueError("All rows in Matrix A must have the same number of columns.")
+            if len(data_a) != len(data_b):
+                raise ValueError("Matrix A and Matrix B must have the same number of rows.")
+
+            return sp.Matrix(data_a), sp.Matrix(data_b), cols
+
+        def set_output(text):
+            document.querySelector("#text-output").innerText = text
+            document.querySelector("#plot-output").innerHTML = ""
+
+        def show_rank(event):
+            try:
+                A, B, n = parse_matrices()
+                set_output(f"Matrix A:\n{sp.pretty(A)}\n\nRank of Matrix A: {A.rank()}")
+            except Exception as e:
+                set_output(f"Error: {e}")
+
+        def show_echelon(event):
+            try:
+                A, B, n = parse_matrices()
+                out = f"Row Echelon Form (REF):\n{sp.pretty(A.echelon_form())}\n\n"
+                out += f"Reduced Row Echelon Form (RREF):\n{sp.pretty(A.rref()[0])}"
+                set_output(out)
+            except Exception as e:
+                set_output(f"Error: {e}")
+
+        def show_augmented(event):
+            try:
+                A, B, n = parse_matrices()
+                aug = A.row_join(B)
+                set_output(f"Augmented Matrix [A | B]:\n{sp.pretty(aug)}\n\nRank of Augmented Matrix: {aug.rank()}")
+            except Exception as e:
+                set_output(f"Error: {e}")
+
+        def solve_system(event):
+            try:
+                A, B, n = parse_matrices()
+                variables = sp.symbols(f"x1:{n + 1}")
+                solution = sp.linsolve((A, B), *variables)
+                if not solution:
+                    set_output(f"Variables: {variables}\nResult: No solution (Inconsistent system).")
+                else:
+                    set_output(f"Variables: {variables}\nSolution Set:\n{sp.pretty(solution)}")
+            except Exception as e:
+                set_output(f"Error: {e}")
+
+        def plot_graph(event):
+            try:
+                A, B, n = parse_matrices()
+                arr_A = np.array(A.tolist(), dtype=float)
+                arr_B = np.array(B.tolist(), dtype=float).flatten()
+                document.querySelector("#plot-output").innerHTML = ""
+
+                if n == 2:
+                    x = np.linspace(-10, 10, 400)
+                    fig = plt.figure(figsize=(6, 5))
+
+                    for i in range(arr_A.shape[0]):
+                        a, b = arr_A[i]
+                        c = arr_B[i]
+                        if b != 0:
+                            y = (c - a * x) / b
+                            plt.plot(x, y, label=f"Eq {i+1}: {a:g}x + {b:g}y = {c:g}")
+                        elif a != 0:
+                            plt.axvline(x=c / a, label=f"Eq {i+1}: {a:g}x = {c:g}")
+
+                    vars_2d = sp.symbols("x y")
+                    sol = sp.linsolve((A, B), *vars_2d)
+                    if sol:
+                        pt = list(sol)[0]
+                        if pt[0].is_number and pt[1].is_number:
+                            plt.scatter(float(pt[0]), float(pt[1]), color="red", zorder=5,
+                                        label=f"Solution ({float(pt[0]):g}, {float(pt[1]):g})")
+
+                    plt.axhline(0, color="black", linewidth=0.8)
+                    plt.axvline(0, color="black", linewidth=0.8)
+                    plt.xlim(-10, 10)
+                    plt.ylim(-10, 10)
+                    plt.grid(True, linestyle="--", alpha=0.6)
+                    plt.xlabel("x")
+                    plt.ylabel("y")
+                    plt.title("System of Linear Equations (2D Graph)")
+                    plt.legend()
+                    document.querySelector("#text-output").innerText = "2D Graph generated below:"
+                    display(fig, target="plot-output", append=False)
+                    plt.close(fig)
+
+                elif n == 3:
+                    fig = plt.figure(figsize=(7, 5))
+                    ax = fig.add_subplot(111, projection="3d")
+                    grid = np.linspace(-10, 10, 25)
+                    X, Y = np.meshgrid(grid, grid)
+                    colors = ["cyan", "orange", "limegreen", "violet"]
+
+                    for i in range(arr_A.shape[0]):
+                        a, b, c = arr_A[i]
+                        d = arr_B[i]
+                        if c != 0:
+                            Z = (d - a * X - b * Y) / c
+                            ax.plot_surface(X, Y, Z, alpha=0.5, color=colors[i % len(colors)])
+
+                    ax.set_xlabel("X")
+                    ax.set_ylabel("Y")
+                    ax.set_zlabel("Z")
+                    ax.set_title("System of Linear Equations (3D Planes)")
+                    document.querySelector("#text-output").innerText = "3D Graph generated below:"
+                    display(fig, target="plot-output", append=False)
+                    plt.close(fig)
+
+                else:
+                    set_output("Graph plotting is supported only for systems with 2 or 3 variables.")
+            except Exception as e:
+                set_output(f"Error: {e}")
     </script>
 </body>
 </html>
