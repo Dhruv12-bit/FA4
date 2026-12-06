@@ -1,1 +1,16 @@
-
+<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css" />
+    <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
+</head>
+<body>
+    <div id="output">Running...</div>
+    <script type="py">
+        from pyscript import document
+        # --- Your Python code goes here ---
+        result = sum([10, 20, 30])
+        document.querySelector("#output").innerText = f"Result: {result}"
+    </script>
+</body>
+</html>
